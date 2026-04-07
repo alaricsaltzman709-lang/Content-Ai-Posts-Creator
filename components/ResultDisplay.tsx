@@ -13,7 +13,11 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, format }) => {
   const formatLabel = format === OutputFormat.IG_POST ? 'IG 3:4' : 
                       format === OutputFormat.LINKEDIN_POST ? 'LI 3:4' : '9:16';
 
-  const copyImageToClipboard = async () => {
+  const copyAssetToClipboard = async () => {
+    if (result.type === AssetType.VIDEO) {
+      alert('Copying videos to clipboard is not supported by most browsers. Please use the download button.');
+      return;
+    }
     try {
       const response = await fetch(result.imageUrl);
       const blob = await response.blob();
@@ -25,23 +29,34 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, format }) => {
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
     } catch (err) {
-      console.error('Failed to copy image to clipboard:', err);
-      alert('Failed to copy image. Your browser might not support this feature for data URLs.');
+      console.error('Failed to copy asset to clipboard:', err);
+      alert('Failed to copy asset. Your browser might not support this feature for data URLs.');
     }
   };
 
   return (
     <div className="flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-700">
       <div className={`relative group shadow-2xl overflow-hidden rounded-2xl bg-slate-800/50 border border-slate-700/30 ${isVertical ? 'aspect-[9/16]' : 'aspect-[3/4]'}`}>
-        <img 
-          src={result.imageUrl} 
-          alt="Generated brand asset" 
-          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-        />
+        {result.type === AssetType.VIDEO ? (
+          <video 
+            src={result.imageUrl} 
+            controls 
+            autoPlay 
+            loop 
+            muted 
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <img 
+            src={result.imageUrl} 
+            alt="Generated brand asset" 
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        )}
         
         {/* Overlays */}
         <div className="absolute top-3 left-3 flex gap-2">
-           <span className={`text-[9px] font-bold px-2 py-1 rounded shadow-lg backdrop-blur-md uppercase tracking-wider ${result.type === AssetType.QUOTE ? 'bg-cyan-500 text-slate-900' : 'bg-yellow-500 text-slate-900'}`}>
+           <span className={`text-[9px] font-bold px-2 py-1 rounded shadow-lg backdrop-blur-md uppercase tracking-wider ${result.type === AssetType.QUOTE ? 'bg-cyan-500 text-slate-900' : result.type === AssetType.VIDEO ? 'bg-purple-500 text-white' : 'bg-yellow-500 text-slate-900'}`}>
               {result.type}
            </span>
         </div>
@@ -54,7 +69,7 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, format }) => {
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4 gap-2">
             <button 
-              onClick={copyImageToClipboard}
+              onClick={copyAssetToClipboard}
               className={`w-full py-2 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-2 ${
                 isCopied ? 'bg-green-500 text-white' : 'bg-yellow-500 text-black hover:bg-yellow-400'
               }`}
@@ -73,7 +88,7 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, format }) => {
             </button>
             <a 
               href={result.imageUrl} 
-              download={`brand-${result.type}-${result.id}.jpg`}
+              download={`brand-${result.type}-${result.id}.${result.type === AssetType.VIDEO ? 'mp4' : 'jpg'}`}
               className="w-full bg-white/10 backdrop-blur-md text-white border border-white/20 text-center py-2 rounded-lg font-bold text-xs hover:bg-white hover:text-black transition-all"
             >
               Download File

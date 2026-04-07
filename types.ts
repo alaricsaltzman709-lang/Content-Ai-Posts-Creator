@@ -1,10 +1,8 @@
 
 export enum BrandID {
   INSURANCE_BOSS = 'THE_INSURANCE_BOSS',
-  PROTECTION_BOSS = 'THE_PROTECTION_BOSS',
-  COVERAGE_BOSS = 'THE_COVERAGE_BOSS',
-  QUICK_COVERAGE = 'QUICK_COVERAGE_INSURANCE',
-  GREEN_BEANERY = 'THE_GREEN_BEANERY'
+  LIFE_INSURANCE_BOSS = 'THE_LIFE_INSURANCE_BOSS',
+  QUICK_COVERAGE = 'QUICK_COVERAGE_INSURANCE'
 }
 
 export enum OutputFormat {
@@ -15,7 +13,8 @@ export enum OutputFormat {
 
 export enum AssetType {
   POST = 'POST',
-  QUOTE = 'QUOTE'
+  QUOTE = 'QUOTE',
+  VIDEO = 'VIDEO'
 }
 
 export interface BrandIdentity {

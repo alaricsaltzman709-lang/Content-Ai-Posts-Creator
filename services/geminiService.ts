@@ -6,8 +6,8 @@ export class ArtDirectorService {
   private ai: GoogleGenAI;
 
   constructor() {
-    // Initializing with the mandatory apiKey from process.env.API_KEY
-    this.ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    // Initializing with the mandatory apiKey from environment variables
+    this.ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.API_KEY });
   }
 
   /**
@@ -79,7 +79,7 @@ export class ArtDirectorService {
   ): Promise<string> {
     const aspectRatio = (format === OutputFormat.IG_POST || format === OutputFormat.LINKEDIN_POST) ? "3:4" : "9:16";
     
-    const isBWBrand = [BrandID.INSURANCE_BOSS, BrandID.PROTECTION_BOSS, BrandID.COVERAGE_BOSS].includes(brand.id);
+    const isBWBrand = [BrandID.INSURANCE_BOSS, BrandID.LIFE_INSURANCE_BOSS].includes(brand.id);
     const bwInstruction = isBWBrand ? "The resulting image MUST be strictly black and white monochrome photography. No colors except potentially the Boss Gold (#FFC107) as a very subtle accent if appropriate." : "";
 
     const structureInstruction = brand.id === BrandID.QUICK_COVERAGE 
@@ -149,8 +149,12 @@ export class ArtDirectorService {
     return response.text || "";
   }
 
-  async generateAsset(polishedPrompt: string, format: OutputFormat, signal?: AbortSignal): Promise<string> {
+  async generateAsset(polishedPrompt: string, format: OutputFormat, signal?: AbortSignal, type: AssetType = AssetType.POST): Promise<string> {
     const aspectRatio = (format === OutputFormat.IG_POST || format === OutputFormat.LINKEDIN_POST) ? "3:4" : "9:16";
+
+    if (type === AssetType.VIDEO) {
+      return this.generateVideo(polishedPrompt, format, signal);
+    }
 
     const promise = this.ai.models.generateContent({
       model: 'gemini-2.5-flash-image',
@@ -179,6 +183,77 @@ export class ArtDirectorService {
     }
     
     throw new Error("No image data returned from the model.");
+  }
+
+  async generateVideo(prompt: string, format: OutputFormat, signal?: AbortSignal): Promise<string> {
+    const aspectRatio = (format === OutputFormat.IG_POST || format === OutputFormat.LINKEDIN_POST) ? "16:9" : "9:16";
+    
+    // Veo models require a fresh instance to ensure the latest API key is used
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.API_KEY });
+    
+    let operation = await ai.models.generateVideos({
+      model: 'veo-3.1-generate-preview',
+      prompt: prompt,
+      config: {
+        numberOfVideos: 1,
+        resolution: '720p',
+        aspectRatio: aspectRatio as any
+      }
+    });
+
+    const downloadLink = await this.pollVideoOperation(operation, signal);
+    
+    // Extend to 12s
+    let extension1 = await ai.models.generateVideos({
+      model: 'veo-3.1-generate-preview',
+      prompt: 'continue the scene naturally',
+      video: operation.response?.generatedVideos?.[0]?.video,
+      config: {
+        numberOfVideos: 1,
+        resolution: '720p',
+        aspectRatio: aspectRatio as any
+      }
+    });
+    await this.pollVideoOperation(extension1, signal);
+
+    // Extend to 19s
+    let extension2 = await ai.models.generateVideos({
+      model: 'veo-3.1-generate-preview',
+      prompt: 'continue the scene naturally to a conclusion',
+      video: extension1.response?.generatedVideos?.[0]?.video,
+      config: {
+        numberOfVideos: 1,
+        resolution: '720p',
+        aspectRatio: aspectRatio as any
+      }
+    });
+    const finalLink = await this.pollVideoOperation(extension2, signal);
+
+    const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
+    const response = await fetch(finalLink, {
+      method: 'GET',
+      headers: {
+        'x-goog-api-key': apiKey || '',
+      },
+    });
+
+    if (!response.ok) throw new Error(`Failed to download video: ${response.statusText}`);
+    
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  private async pollVideoOperation(operation: any, signal?: AbortSignal): Promise<string> {
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.API_KEY });
+    let currentOp = operation;
+    while (!currentOp.done) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      currentOp = await ai.operations.getVideosOperation({ operation: currentOp });
+    }
+    const uri = currentOp.response?.generatedVideos?.[0]?.video?.uri;
+    if (!uri) throw new Error("Video generation failed: No URI returned.");
+    return uri;
   }
 }
 

@@ -9,7 +9,7 @@ import ResultDisplay from './components/ResultDisplay';
 import JSZip from 'jszip';
 
 const App: React.FC = () => {
-  const [selectedBrand, setSelectedBrand] = useState<BrandID>(BrandID.INSURANCE_BOSS);
+  const [selectedBrand, setSelectedBrand] = useState<BrandID>(BrandID.LIFE_INSURANCE_BOSS);
   const [format, setFormat] = useState<OutputFormat>(OutputFormat.IG_POST);
   const [globalNegative, setGlobalNegative] = useState('');
   const [referenceImage, setReferenceImage] = useState<string | null>(null);
@@ -35,7 +35,7 @@ const App: React.FC = () => {
   const [results, setResults] = useState<GenerationResult[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const updateItem = (index: number, field: keyof BatchItem, value: string) => {
+  const updateItem = (index: number, field: keyof BatchItem, value: any) => {
     const newItems = [...postItems];
     newItems[index] = { ...newItems[index], [field]: value };
     setPostItems(newItems);
@@ -120,6 +120,16 @@ const App: React.FC = () => {
 
     const brandData = BRANDS[selectedBrand];
     
+    // Check for video generation and API key
+    const hasVideo = activeItems.some(item => item.type === AssetType.VIDEO);
+    if (hasVideo) {
+      const hasKey = await (window as any).aistudio.hasSelectedApiKey();
+      if (!hasKey) {
+        await (window as any).aistudio.openSelectKey();
+        // Proceeding as per instructions: assume success after openSelectKey
+      }
+    }
+
     try {
       for (let i = 0; i < activeItems.length; i++) {
         const item = activeItems[i];
@@ -136,7 +146,7 @@ const App: React.FC = () => {
           controller.signal
         );
 
-        const imageUrl = await artDirector.generateAsset(polished, format, controller.signal);
+        const imageUrl = await artDirector.generateAsset(polished, format, controller.signal, item.type);
         
         setResults(prev => [...prev, {
           id: item.id,
@@ -323,6 +333,21 @@ const App: React.FC = () => {
               <div key={item.id} className="bg-slate-900/40 p-4 rounded-xl border border-slate-800/60 space-y-3 shadow-md">
                 <div className="flex justify-between items-center">
                   <span className="text-[10px] font-bold text-slate-600 uppercase">POST #{idx + 1}</span>
+                  <div className="flex bg-slate-950/50 rounded-md p-0.5">
+                    {[AssetType.POST, AssetType.QUOTE, AssetType.VIDEO].map((type) => (
+                      <button
+                        key={type}
+                        onClick={() => updateItem(idx, 'type', type)}
+                        className={`px-2 py-1 text-[9px] font-bold rounded transition-all ${
+                          item.type === type 
+                          ? (type === AssetType.VIDEO ? 'bg-purple-500 text-white' : 'bg-yellow-500 text-slate-900') 
+                          : 'text-slate-500 hover:text-slate-300'
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <input
                   type="text"
